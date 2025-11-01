@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>Hypercube Multiversal Explorer X</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    html, body { margin:0; padding:0; overflow:hidden; background:black; color:white; font-family:'Orbitron', sans-serif;}
+    canvas { display:block; }
+    #hud {
+      position:absolute; top:10px; left:10px; z-index:100;
+      background:rgba(0,0,0,0.6); padding:10px 20px; border-radius:10px;
+      box-shadow:0 0 20px #0ff; font-size:14px;
+    }
+    #controls {
+      position:absolute; bottom:10px; width:100%; text-align:center; z-index:100;
+    }
+    #controls button {
+      background:#111; color:#0ff; border:1px solid #0ff;
+      padding:6px 12px; border-radius:6px; margin:3px;
+      cursor:pointer; transition:0.2s; font-weight:bold;
+    }
+    #controls button:hover { background:#0ff; color:#000; }
+    #controls button.active { background:#0ff; color:#000; }
+    #warp {
+      position:absolute; top:0; left:0; width:100%; height:100%;
+      background:radial-gradient(circle at center, #00ffff11, #000);
+      opacity:0; pointer-events:none; transition:opacity 0.8s;
+    }
+    #reality-vision {
+      position:absolute; right:10px; top:10px; z-index:100;
+      background:rgba(255,255,255,0.1); padding:10px; border-radius:10px;
+      text-align:right; font-size:13px; line-height:1.4em;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div><b>Dimension:</b> <span id="dim-label">4D (Tesseract)</span></div>
+    <div><b>Rotation Speed:</b> <input type="range" id="speed" min="0" max="0.05" step="0.001" value="0.005"></div>
+    <div><b>Perspective Depth:</b> <input type="range" id="depth" min="1" max="5" step="0.1" value="2"></div>
+  </div>
+  <div id="reality-vision">
+    <b>Visualization:</b>
+    <div id="reality-text">You exist in 4D, witnessing shadows of 3D space.</div>
+  </div>
+  <div id="controls"></div>
+  <div id="warp"></div>
+
+  <script type="importmap">
+    { "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }}
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    let scene, camera, renderer, controls;
+    let hypercubeMesh;
+    let currentDimension = 4;
+    let verticesND = [];
+    let edges = [];
+    let rotationAngles = [];
+    let rotationPairs = [];
+    let rotationSpeed = 0.005;
+    let perspectiveDepth = 2;
+
+    const MAX_DIM = 20;
+    const shapeNames = [
+      "0D Point","1D Line","2D Square","3D Cube","4D Tesseract",
+      "5D Penteract","6D Hexeract","7D Hepteract","8D Octeract","9D Enneract",
+      "10D Dekeract","11D Hendekeract","12D Dodekeract","13D Tridekeract",
+      "14D Tetradekeract","15D Pentadekeract","16D Hexadekeract","17D Heptadekeract",
+      "18D Octadekeract","19D Ennadekeract","20D Hypergod"
+    ];
+
+    const visuals = [
+      "You are a singularity. No space, no direction. Just existence.",
+      "You are a being on a line. You can only see forward or backward.",
+      "Flatland being — you perceive lines and edges, but no depth.",
+      "Welcome to 3D — full spatial awareness.",
+      "Your 4D consciousness perceives 3D slices of a higher space.",
+      "5D existence — you see entire timelines as static structures.",
+      "6D: You perceive alternate timelines. Infinite possibilities visible.",
+      "7D: You comprehend entire universe branches simultaneously.",
+      "8D: Reality feels like a fluid thought form.",
+      "9D: You manipulate laws of physics as intuitive concepts.",
+      "10D: You embody the multiverse itself.",
+      "11D: You exist as the string vibrations of reality.",
+      "12D: You are omnidirectional time.",
+      "13D: You no longer distinguish perception from creation.",
+      "14D: Every possible universe exists as a memory in your being.",
+      "15D: Conscious geometry folds into itself infinitely.",
+      "16D: You are light before it chooses a path.",
+      "17D: You exist between equations.",
+      "18D: You understand the universe as an emotion.",
+      "19D: Space and consciousness are one.",
+      "20D: You *are* the equation. Reality bends around your thought."
+    ];
+
+    init();
+    createHypercube(currentDimension);
+    animate();
+
+    function init() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 2000);
+      renderer = new THREE.WebGLRenderer({antialias:true});
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+
+      // Buttons
+      const controlsDiv = document.getElementById("controls");
+      for(let i=0;i<=MAX_DIM;i++){
+        const btn=document.createElement("button");
+        btn.innerText=`${i}D`;
+        btn.onclick=()=>switchDimension(i);
+        btn.id=`btn-${i}`;
+        controlsDiv.appendChild(btn);
+      }
+      document.getElementById("speed").addEventListener("input", e=>{
+        rotationSpeed=parseFloat(e.target.value);
+      });
+      document.getElementById("depth").addEventListener("input", e=>{
+        perspectiveDepth=parseFloat(e.target.value);
+      });
+
+      window.addEventListener("resize", ()=>{
+        camera.aspect=window.innerWidth/window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth,window.innerHeight);
+      });
+    }
+
+    function switchDimension(dim){
+      currentDimension=dim;
+      document.getElementById("dim-label").innerText=`${dim}D (${shapeNames[dim]||"???"})`;
+      document.getElementById("reality-text").innerText=visuals[dim]||"Transcendence undefined.";
+      createHypercube(dim);
+      showWarp();
+    }
+
+    function showWarp(){
+      const warp=document.getElementById("warp");
+      warp.style.opacity="1";
+      setTimeout(()=>warp.style.opacity="0",700);
+    }
+
+    function createHypercube(N){
+      if(hypercubeMesh){
+        scene.remove(hypercubeMesh);
+        hypercubeMesh.geometry.dispose();
+        hypercubeMesh.material.dispose();
+      }
+
+      const numVertices=2**N;
+      verticesND=[];
+      for(let i=0;i<numVertices;i++){
+        const v=new Array(N).fill(0);
+        for(let j=0;j<N;j++)v[j]=((i>>j)&1)*2-1;
+        verticesND.push(v);
+      }
+
+      edges=[];
+      for(let i=0;i<numVertices;i++){
+        for(let j=i+1;j<numVertices;j++){
+          let diff=0;
+          for(let k=0;k<N;k++) if(verticesND[i][k]!=verticesND[j][k]) diff++;
+          if(diff===1) edges.push(i,j);
+        }
+      }
+
+      rotationPairs=[];
+      rotationAngles=new Array(Math.floor(N/2)).fill(0);
+      for(let i=0;i<rotationAngles.length;i++) rotationPairs.push([i,N-1-i]);
+
+      const geometry=new THREE.BufferGeometry();
+      const verts=new Float32Array(numVertices*3);
+      geometry.setAttribute("position",new THREE.BufferAttribute(verts,3));
+      geometry.setIndex(edges);
+
+      const material=new THREE.LineBasicMaterial({
+        color:new THREE.Color(`hsl(${N*35%360},100%,60%)`),
+        transparent:true, opacity:0.9, linewidth:2
+      });
+      hypercubeMesh=new THREE.LineSegments(geometry,material);
+      scene.add(hypercubeMesh);
+
+      // camera auto adjust
+      camera.position.z = Math.pow(N,0.9) * 0.5 + 3;
+    }
+
+    function applyRotation(v){
+      let w=[...v];
+      for(let i=0;i<rotationPairs.length;i++){
+        const [a,b]=rotationPairs[i];
+        const cos=Math.cos(rotationAngles[i]), sin=Math.sin(rotationAngles[i]);
+        const x1=w[a], x2=w[b];
+        w[a]=x1*cos - x2*sin;
+        w[b]=x1*sin + x2*cos;
+      }
+      return w;
+    }
+
+    function projectNDto3D(v){
+      if(currentDimension<=2) return new THREE.Vector3(v[0]||0,v[1]||0,0);
+      if(currentDimension===3) return new THREE.Vector3(v[0],v[1],v[2]);
+      let arr=[...v];
+      for(let d=currentDimension;d>3;d--){
+        const w=arr.pop();
+        const perspective=1/(perspectiveDepth - w*0.3);
+        for(let j=0;j<arr.length;j++) arr[j]*=perspective;
+      }
+      return new THREE.Vector3(arr[0],arr[1],arr[2]);
+    }
+
+    function animate(){
+      requestAnimationFrame(animate);
+      if(!hypercubeMesh) return;
+      for(let i=0;i<rotationAngles.length;i++){
+        rotationAngles[i]+=rotationSpeed + i*rotationSpeed*0.5;
+      }
+      const pos=hypercubeMesh.geometry.getAttribute("position");
+      for(let i=0;i<verticesND.length;i++){
+        const r=applyRotation(verticesND[i]);
+        const p=projectNDto3D(r);
+        pos.setXYZ(i,p.x,p.y,p.z);
+      }
+      pos.needsUpdate=true;
+      controls.update();
+      renderer.render(scene,camera);
+    }
+  </script>
+</body>
+</html>
